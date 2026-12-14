@@ -1,0 +1,11 @@
+node_modules
+.git
+.venv
+dist
+playwright-report
+test-results
+portfolio_assets
+.pytest_cache
+.ruff_cache
+__pycache__
+.env

@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "baseUrl": ".",
+    "paths": {
+      "@pr-audit-gate/shared": ["packages/shared/src/index.ts"],
+      "@pr-audit-gate/scanner-ts": ["packages/scanner-ts/src/index.ts"],
+      "@pr-audit-gate/rls-verifier": ["packages/rls-verifier/src/index.ts"],
+      "@pr-audit-gate/patch-engine": ["packages/patch-engine/src/index.ts"],
+      "@pr-audit-gate/server": ["packages/server/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/shared/src/**/*.ts",
+    "packages/scanner-ts/src/**/*.ts",
+    "packages/rls-verifier/src/**/*.ts",
+    "packages/patch-engine/src/**/*.ts",
+    "packages/server/src/**/*.ts",
+    "packages/web/src/**/*.ts",
+    "packages/web/src/**/*.tsx",
+    "tests/**/*.ts"
+  ]
+}

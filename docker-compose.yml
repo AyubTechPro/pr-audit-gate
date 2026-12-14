@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pr-audit-gate-pg16
+    environment:
+      POSTGRES_USER: audit_admin
+      POSTGRES_PASSWORD: audit_sandbox_pass
+      POSTGRES_DB: pr_audit_sandbox
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U audit_admin -d pr_audit_sandbox"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pr-audit-gate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pr-audit-gate-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3200
+      NODE_ENV: development
+      DATABASE_URL: postgres://audit_admin:audit_sandbox_pass@postgres:5432/pr_audit_sandbox
+      PROVIDER_MODE: deterministic
+      ALLOW_UNAUTHENTICATED_DEMO_CONSOLE: "true"
+      CORS_ALLOWED_ORIGINS: http://localhost:3200,http://127.0.0.1:3200
+      PYTHON_BIN: python3
+    ports:
+      - "3200:3200"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10

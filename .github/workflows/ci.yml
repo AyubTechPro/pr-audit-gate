@@ -1,0 +1,90 @@
+name: PR Audit Gate CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: audit_admin
+          POSTGRES_PASSWORD: audit_sandbox_pass
+          POSTGRES_DB: pr_audit_sandbox
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://audit_admin:audit_sandbox_pass@127.0.0.1:5434/pr_audit_sandbox
+      PROVIDER_MODE: deterministic
+      ALLOW_UNAUTHENTICATED_DEMO_CONSOLE: "true"
+      CORS_ALLOWED_ORIGINS: http://localhost:3200,http://127.0.0.1:3200
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node.js workspace dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Python test and lint tools
+        run: pip install pytest ruff
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: Run Ruff lint on Python AST scanner
+        run: ruff check packages/scanner-py
+
+      - name: Run Pytest on Python AST scanner
+        run: pytest -v packages/scanner-py/tests
+
+      - name: Build all workspaces and web console
+        run: npm run build
+
+      - name: Run Vitest suite against Live PostgreSQL 16
+        run: npm test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E console verification
+        run: |
+          node packages/server/dist/server.js &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3200/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          npm run test:e2e
+          kill $SERVER_PID
+
+      - name: Verify production Docker image build
+        run: docker build -t pr-audit-gate:ci .
